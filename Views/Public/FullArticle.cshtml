@@ -93,7 +93,7 @@
                     <span>
                         <span class="author__name">@Model.AuthorFullName</span><br>
                         <span class="author__sub">
-                            <time datetime="@Model.CreatedDate.ToString("yyyy-MM-dd")">@Model.CreatedDate.ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-US"))</time>
+                            <time datetime="@Model.CreatedDate.ToString("yyyy-MM-dd")">@Model.CreatedDate.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</time>
                             · @Model.ReadTimeMinuteEstimate min read
                         </span>
                     </span>
