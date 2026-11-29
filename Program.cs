@@ -4,7 +4,8 @@ using devjamin.Services;
 using AspNetCoreRateLimit;
 using devjamin.Controllers;
 using Microsoft.AspNetCore.ResponseCompression;
-using WebMarkupMin.AspNetCore6;
+using WebMarkupMin.AspNetCoreLatest;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Net.Http.Headers;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -13,9 +14,24 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 // Add database context
 
-builder.Services.AddDbContext<BlogDbContext>(options =>
-    options.UseMySql(builder.Configuration.GetConnectionString("DefaultConnection"),
-    ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("DefaultConnection"))));
+// Purge Cloudflare's cache after a save that changes public content
+builder.Services.AddSingleton<CloudflareCachePurger>();
+builder.Services.AddSingleton<CachePurgeInterceptor>();
+
+builder.Services.AddDbContext<BlogDbContext>((services, options) =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
+        .AddInterceptors(services.GetRequiredService<CachePurgeInterceptor>()));
+
+// Keep the keys that sign login cookies and antiforgery tokens in a folder that
+// survives restarts (a Docker volume in production). Without this they live in
+// memory only, and every restart or deploy logs the admin out.
+var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
+if (!string.IsNullOrEmpty(dataProtectionKeysPath))
+{
+    builder.Services.AddDataProtection()
+        .SetApplicationName("devjamin")
+        .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath));
+}
 
 // Configure identity services to use Entity Framework and DbContext
 builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
@@ -117,12 +133,16 @@ app.UseCors("SameOriginPolicy");
 // Use rate limiting middleware
 app.UseIpRateLimiting();
 
-// Ensure database creation (use migrations in production)
+// Bring the database schema up to date before serving (creates it on an empty database)
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
     var dbContext = services.GetRequiredService<BlogDbContext>();
+    dbContext.Database.Migrate();
 }
+
+app.Logger.LogInformation("Cloudflare cache purge after content changes: {State}",
+    app.Services.GetRequiredService<CloudflareCachePurger>().IsConfigured ? "on" : "off (CF_ZONE_ID or CF_API_TOKEN not set)");
 
 // Configure HTTP request pipeline
 if (!app.Environment.IsDevelopment())

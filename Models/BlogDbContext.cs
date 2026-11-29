@@ -14,6 +14,13 @@ namespace devjamin.Models
 		{
 			base.OnModelCreating(builder);
 
+			// Slugs come from URLs. MariaDB compared them without regard to case, so
+			// /Article/My-Post found my-post; keep that on Postgres with a
+			// case-insensitive collation on the columns a URL is looked up in.
+			builder.HasCollation("case_insensitive", locale: "und-u-ks-level2", provider: "icu", deterministic: false);
+			builder.Entity<BlogPost>().Property(p => p.Slug).UseCollation("case_insensitive");
+			builder.Entity<BlogPostSlugHistory>().Property(h => h.OldSlug).UseCollation("case_insensitive");
+
 			// Configure one-to-many relationship between BlogPost and BlogMedia
 			builder.Entity<BlogPost>()
 				.HasOne<ApplicationUser>(p => p.Author)

@@ -1,0 +1,6 @@
+FROM postgres:18-alpine
+RUN apk add --no-cache openssh-client
+COPY scripts/db-backup.sh /db-backup.sh
+RUN chmod +x /db-backup.sh
+# Default: daily at 02:30 UTC. Override with BACKUP_SCHEDULE in .env.
+CMD ["sh", "-c", "echo \"${BACKUP_SCHEDULE:-30 2 * * *} /db-backup.sh >> /var/log/backup.log 2>&1\" | crontab - && crond -f -d 8"]

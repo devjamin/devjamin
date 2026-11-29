@@ -76,3 +76,12 @@ _[Ss]cripts
 *.dot[Cc]over
 
 publish/
+###########################
+# Docker deploy (server)  #
+###########################
+.env
+secrets/
+certs/
+nginx/flags/*
+!nginx/flags/.gitkeep
+publish/
