@@ -1,6 +1,7 @@
 /*
     MediaUploadController.cs, handles uploading media files to Cloudflare Images when creating or editing articles.
-    Image files are compressed and resized.
+    Files are checked to really be JPEG or PNG and at most 10 MB, then uploaded as they are:
+    Cloudflare Images makes the resized copies the pages ask for (w=800 and so on).
 
     Supported file types: JPEG, PNG
 
@@ -21,9 +22,6 @@ using devjamin.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Processing;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -62,10 +60,15 @@ namespace devjamin.Controllers
                 return BadRequest(new { Error = "A valid ArticleId is required." });
             }
 
-            var contentType = file.ContentType;
+            // Cloudflare Images refuses files over 10 MB
+            if (file.Length > MaxUploadBytes)
+            {
+                return StatusCode(413, new { Error = $"Image is {file.Length / 1_048_576.0:0.0} MB; the limit is 10 MB. Export it smaller and try again." });
+            }
 
-            // Ensure file type is allowed
-            if (!allowedFileContentTypes.Contains(contentType))
+            // Trust the file's first bytes, not the type the browser claims
+            var contentType = await DetectImageTypeAsync(file);
+            if (contentType == null || !allowedFileContentTypes.Contains(contentType))
             {
                 return StatusCode(415, new { Error = $"Invalid file type. Accepts only: {string.Join(", ", allowedFileContentTypes)}" });
             }
@@ -73,9 +76,6 @@ namespace devjamin.Controllers
             Stream fileStream = file.OpenReadStream();
             try
             {
-                // Compress and resize image
-                fileStream = await CompressAndResizeImageAsync(fileStream, contentType);
-
                 // Upload file to Cloudflare Images
                 var uploadResult = await UploadFileAsync(file.FileName, fileStream, contentType, articleId);
 
@@ -297,56 +297,27 @@ namespace devjamin.Controllers
             return Ok(new { Message = "Media deleted successfully." });
         }
 
-        // Compresses and resizes image
-        private static async Task<Stream> CompressAndResizeImageAsync(Stream imageStream, string contentType)
+        private const long MaxUploadBytes = 10 * 1024 * 1024;
+
+        private static readonly byte[] JpegSignature = [0xFF, 0xD8, 0xFF];
+        private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+        // Returns "image/jpeg" or "image/png" from the file's first bytes, or null
+        private static async Task<string?> DetectImageTypeAsync(IFormFile file)
         {
-            try
+            var header = new byte[8];
+            await using var stream = file.OpenReadStream();
+            var read = await stream.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false);
+            var bytes = header.AsSpan(0, read);
+            if (bytes.StartsWith(JpegSignature))
             {
-                var image = await Image.LoadAsync(imageStream);
-                var outputStream = new MemoryStream();
-
-                // Resize if width or height is greater than 1080p
-                if (image.Width > 1920 || image.Height > 1080)
-                {
-                    // Calculate new dimensions while maintaining aspect ratio
-                    int newWidth, newHeight;
-                    if (image.Width > image.Height)
-                    {
-                        newWidth = 1920;
-                        newHeight = (int)(image.Height / (image.Width / (double)newWidth));
-                    }
-                    else
-                    {
-                        newHeight = 1080;
-                        newWidth = (int)(image.Width / (image.Height / (double)newHeight));
-                    }
-
-                    // Resize image
-                    image.Mutate(x => x.Resize(newWidth, newHeight));
-                }
-
-                // Save as JPEG or PNG based on the contentType
-                if (contentType.Contains("png", StringComparison.InvariantCultureIgnoreCase))
-                {
-                    // PNG images are not compressed, due to it being lossless format
-                    await image.SaveAsPngAsync(outputStream);
-                }
-                else
-                {
-                    var encoder = new JpegEncoder
-                    {
-                        Quality = 90
-                    };
-                    await image.SaveAsJpegAsync(outputStream, encoder);
-                }
-
-                outputStream.Seek(0, SeekOrigin.Begin);
-                return outputStream;
+                return "image/jpeg";
             }
-            catch
+            if (bytes.StartsWith(PngSignature))
             {
-                throw new Exception("Failed to compress image.");
+                return "image/png";
             }
+            return null;
         }
     }
 }

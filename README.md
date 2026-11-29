@@ -18,7 +18,9 @@ hides the server's address). Cloudflare sits in front.
 
 Login-cookie keys (ASP.NET Data Protection) are in the `dpkeys` volume, so
 logins survive restarts and deploys. Images for articles live in Cloudflare
-Images (`cdn.devjamin.com`), not on this server.
+Images (`cdn.devjamin.com`), not on this server. Uploads (JPEG or PNG, checked
+by their first bytes, at most 10 MB) are sent as they are; Cloudflare makes
+the resized copies the pages ask for (`w=800,format=auto` and so on).
 
 ## Files that are not in git
 
