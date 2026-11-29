@@ -1,4 +1,7 @@
-# devjamin.com
+# devjamin.com: how it runs
+
+(Kept in docs/ rather than a top-level README, because this repo's README
+would show on my GitHub profile.)
 
 My portfolio and articles: ASP.NET Core MVC (.NET 10) with Identity, on
 Postgres, in Docker Compose on my Hetzner server (Ubuntu 24.04, arm64; the

@@ -45,7 +45,7 @@ docker compose version >/dev/null 2>&1 || fail "'docker compose' is not availabl
 [ -f .env ] || fail "No .env here — copy .env.example to .env and fill it in (chmod 600)."
 [ "$(stat -c %a .env)" = 600 ] || warn ".env is not chmod 600 — fix with: chmod 600 .env"
 for f in certs/cert.pem certs/key.pem secrets/storage_box_key; do
-  [ -f "$f" ] || fail "Missing $f (see README, 'Files that are not in git')."
+  [ -f "$f" ] || fail "Missing $f (see docs/operations.md, 'Files that are not in git')."
 done
 ok ".env, certificates and backup key present"
 
@@ -98,7 +98,7 @@ while [ $((SECONDS - wait_start)) -lt "$HEALTH_TIMEOUT" ]; do
 done
 if [ "$status" != healthy ]; then
   "${COMPOSE[@]}" logs --tail 40 app | sed 's/^/    /' >&2
-  fail "App is '$status' after $((SECONDS - wait_start))s. Visitors see the maintenance page. Fix it, or roll back (README)."
+  fail "App is '$status' after $((SECONDS - wait_start))s. Visitors see the maintenance page. Fix it, or roll back (docs/operations.md)."
 fi
 ok "App healthy ($((SECONDS - wait_start))s)"
 

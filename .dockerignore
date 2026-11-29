@@ -16,5 +16,6 @@ scripts/*
 Dockerfile*
 docker-compose.yml
 *.md
+docs/
 deploy.sh*
 *.deb
