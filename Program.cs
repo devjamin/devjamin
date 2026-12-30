@@ -38,6 +38,12 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
 {
     options.User.RequireUniqueEmail = true;
     options.SignIn.RequireConfirmedEmail = false;
+
+    // Ten wrong passwords lock the account for five minutes. Kept short, because
+    // anyone can trigger it; the per-visitor limit on /Admin/Login (IpRateLimiting
+    // in appsettings.Production.json) stops a single visitor well before this.
+    options.Lockout.MaxFailedAccessAttempts = 10;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
 })
 .AddEntityFrameworkStores<BlogDbContext>();
 

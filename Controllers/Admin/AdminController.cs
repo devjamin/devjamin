@@ -65,7 +65,7 @@ namespace devjamin.Controllers
         {
             if (ModelState.IsValid)
             {
-                var result = await _signInManager.PasswordSignInAsync(adminLoginViewModel.Username, adminLoginViewModel.Password, true, lockoutOnFailure: false);
+                var result = await _signInManager.PasswordSignInAsync(adminLoginViewModel.Username, adminLoginViewModel.Password, true, lockoutOnFailure: true);
                 if (result.Succeeded)
                 {
                     return RedirectToAction("Articles", "Admin");

@@ -67,6 +67,13 @@ Without the two values, purge by hand: Cloudflare → Caching → Purge Everythi
 Maintenance mode by hand: `touch nginx/flags/maintenance`, and `rm` it to end.
 Add `?bypass=1` to a URL to see the real site meanwhile.
 
+## Access limits
+
+- **Admin login.** Each visitor gets 5 attempts per 15 minutes (then a 429), set
+  in `appsettings.Production.json`. Ten wrong passwords in total lock the account
+  for 5 minutes (`Program.cs`); the login page then says "Invalid login attempt"
+  even for the right password.
+
 ## Keeping the server patched
 
 - **Base images.** `./scripts/deploy.sh` pulls Postgres, nginx and the .NET images every time.
